@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Inicio | FOLMEX{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(to right, #3b82f6, #60a5fa);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 5rem 2rem;
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        .hero p {
+            font-size: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .hero .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+        }
+
+        .hero .buttons a {
+            padding: 1rem 2rem;
+            background: white;
+            color: #2563eb;
+            border-radius: 0.75rem;
+            text-decoration: none;
+            font-weight: bold;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+
+        .hero .buttons a:hover {
+            transform: translateY(-3px);
+            background: #f0f9ff;
+        }
+
+        footer {
+            margin-top: auto;
+            padding: 2rem;
+            text-align: center;
+            font-size: 0.9rem;
+            background-color: rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="hero">
+        <h1>Bienvenido a FOLMEX</h1>
+        <p>Sistema de Gestión para la excelencia operativa</p>
+        <div class="buttons">
+            <a href="{% url 'login' %}">Iniciar Sesión</a>
+            <a href="{% url 'register' %}">Registrarse</a>
+        </div>
+    </div>
+
+    <footer>
+        &copy; 2025 FOLMEX - Desarrollado por Hine Digital
+    </footer>
+</body>
+</html>

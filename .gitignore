@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+staticfiles/
+*.log
+*.sql
+*.zip
+.impeccable/
+Demo Folmex/
+Proyecto Folmex*/
+.railway-packages/
+.test-data/
+.DS_Store

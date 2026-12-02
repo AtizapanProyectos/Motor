@@ -1,0 +1,829 @@
+{% extends 'app_base.html' %}{% load static %}
+{% block title %}Estadísticas · FOLMEX{% endblock %}{% block location %}Estadísticas{% endblock %}
+{% block head %}<script src="{% static 'vendor/chart.min.js' %}" defer></script><script src="{% static 'vendor/jspdf.umd.min.js' %}" defer></script>{% endblock %}
+{% block content %}<div class="stats-header"><div><h1>Lo que muestran los registros.</h1><p>Consulta los defectos y las soluciones guardadas por período.</p></div><div class="stats-tools"><div class="period-selector" role="group" aria-label="Período de estadísticas">{% for period in periods %}{% endfor %}<button class="period-btn {% if periodo_actual == 'semanal' %}active{% endif %}" data-periodo="semanal" type="button" aria-pressed="{% if periodo_actual == 'semanal' %}true{% else %}false{% endif %}">Semanal</button><button class="period-btn {% if periodo_actual == 'mensual' %}active{% endif %}" data-periodo="mensual" type="button" aria-pressed="{% if periodo_actual == 'mensual' %}true{% else %}false{% endif %}">Mensual</button><button class="period-btn {% if periodo_actual == 'anual' %}active{% endif %}" data-periodo="anual" type="button" aria-pressed="{% if periodo_actual == 'anual' %}true{% else %}false{% endif %}">Anual</button></div><button id="print-pdf-btn" class="button button-small" type="button"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Exportar PDF</button></div></div><div class="stats-grid">
+            <div class="stats-card">
+                <h2>Defectos más comunes</h2>
+                <div class="chart-container">
+                    <canvas role="img" aria-label="Gráfica de registros del período seleccionado" id="defectosChart"></canvas>
+                </div>
+            </div>
+            <!-- Cambiar el título del segundo card -->
+            <div class="stats-card">
+                <h2>Solución más común</h2>
+                <div class="chart-container">
+                    <canvas role="img" aria-label="Gráfica de registros del período seleccionado" id="solucionesChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nueva gráfica de defectos y soluciones totales -->
+        <div class="stats-card">
+            <h2>Todos los Defectos y Conteo de Consultas</h2>
+            <p >
+                (Muestra todos los defectos registrados y el número de veces que han sido consultados)
+            </p>
+            <div class="full-width-chart-container">
+                <canvas role="img" aria-label="Gráfica de registros del período seleccionado" id="defectosSolucionesChart"></canvas>
+            </div>
+        </div>
+
+        <div class="stats-card">
+            <h2>Detalle de Defectos y Soluciones</h2>
+            <div class="table-container">
+                <table class="stats-table">
+                    <thead>
+                        <tr>
+                            <th>Defecto</th>
+                            <th>Solución</th>
+                            <th>Efectividad</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for solucion in datos_soluciones %}
+                        <tr>
+                            <td>
+                                {% for id, nombre in nombres_defectos.items %}
+                                    {% if id == solucion.id_defecto %}
+                                        {{ nombre }}
+                                    {% endif %}
+                                {% endfor %}
+                            </td>
+                            <td>{{ solucion.nombre_solucion|default:solucion.id_solucion }}</td>
+                            <td>
+                                <span class="effectiveness-badge {% if solucion.efectivo|lower == 'sí' or solucion.efectivo|lower == 'si' %}effective-yes{% elif solucion.efectivo|lower == 'no' %}effective-no{% else %}effective-neutral{% endif %}">
+                                    {{ solucion.efectivo|default:"Pendiente" }}
+                                </span>
+                            </td>
+                            <td>{{ solucion.fecha_solicitud }}</td>
+                        </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4" style="text-align: center;">No hay datos disponibles para el período seleccionado</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>{% endblock %}{% block scripts %}<script>
+
+        // Definir la URL para actualizar el período
+        const actualizar_periodo_url = "{% url 'actualizar_periodo_estadisticas' %}";
+
+        // Pasar datos desde el backend a JavaScript usando JSON.parse para evitar errores de sintaxis
+        var defectos_labels = JSON.parse('{{ defectos_labels|default:"[]"|escapejs }}');
+        var defectos_valores = JSON.parse('{{ defectos_valores|default:"[]"|escapejs }}');
+        var efectividad_valores = JSON.parse('{{ efectividad_valores|default:"[0, 0, 0]"|escapejs }}');
+        var soluciones_labels = JSON.parse('{{ soluciones_labels|default:"[]"|escapejs }}');
+        var soluciones_valores = JSON.parse('{{ soluciones_valores|default:"[]"|escapejs }}');
+
+        // Datos para la nueva gráfica de todos los defectos y soluciones
+        var todos_defectos_labels = JSON.parse('{{ todos_defectos_labels|default:"[]"|escapejs }}');
+        var todos_defectos_soluciones = JSON.parse('{{ todos_defectos_soluciones|default:"[]"|escapejs }}');
+
+        // Función para redirigir
+        function redirigir(element) {
+            var url = element.getAttribute('data-url');
+            window.location.href = url;
+        }
+
+        // Cambiar entre modo claro y oscuro
+        function toggleTheme() {
+            document.body.setAttribute('data-theme',
+                document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+            const themeIcon = document.querySelector('.theme-toggle i');
+            themeIcon.className = document.body.getAttribute('data-theme') === 'dark'
+                ? 'fas fa-sun'
+                : 'fas fa-moon';
+        }
+
+        // Inicializar tema al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+
+
+            // Cambiar período de estadísticas
+            document.querySelectorAll('.period-btn[data-periodo]').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const periodo = this.getAttribute('data-periodo');
+
+        // Mostrar feedback visual inmediato
+        document.querySelectorAll('.period-btn[data-periodo]').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+
+        // Añadir indicador de carga
+        const loadingMsg = document.createElement('div');
+        loadingMsg.textContent = 'Actualizando datos...';
+        loadingMsg.style.position = 'fixed';
+        loadingMsg.style.top = '50%';
+        loadingMsg.style.left = '50%';
+        loadingMsg.style.transform = 'translate(-50%, -50%)';
+        loadingMsg.style.padding = '20px';
+        loadingMsg.style.background = 'rgba(0,0,0,0.7)';
+        loadingMsg.style.color = 'white';
+        loadingMsg.style.borderRadius = '5px';
+        loadingMsg.style.zIndex = '9999';
+        document.body.appendChild(loadingMsg);
+
+        // Enviar solicitud al servidor con manejo mejorado de errores
+        fetch(actualizar_periodo_url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            },
+            body: JSON.stringify({ periodo: periodo })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error de red o servidor: ' + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.status === 'success') {
+                // Recargar la página para mostrar las nuevas estadísticas
+                window.location.reload();
+            } else {
+                throw new Error('Respuesta del servidor: ' + data.status);
+            }
+        })
+        .catch(error => {
+            console.error('Error al actualizar período:', error);
+            alert('Error al actualizar período: ' + error.message);
+            // Revertir UI en caso de error
+            document.querySelectorAll('.period-btn[data-periodo]').forEach(b => {
+                if (b.getAttribute('data-periodo') === '{{ periodo_actual }}') {
+                    b.classList.add('active');
+                } else {
+                    b.classList.remove('active');
+                }
+            });
+        })
+        .finally(() => {
+            // Quitar indicador de carga si hay error y no recarga
+            if (document.body.contains(loadingMsg)) {
+                loadingMsg.remove();
+            }
+        });
+    });
+});
+
+            // Función para obtener colores aleatorios pero consistentes
+            function getColorScheme(count) {
+                const baseColors = ['#1859cf','#3673df','#5791ed','#1244a2','#7eadee','#315f9e','#486f9f'];
+
+                let colors = [];
+                for (let i = 0; i < count; i++) {
+                    colors.push(baseColors[i % baseColors.length]);
+                }
+                return colors;
+            }
+
+            // Opciones comunes para ambos gráficos
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: getComputedStyle(document.body).getPropertyValue('--primary-text')
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            color: getComputedStyle(document.body).getPropertyValue('--primary-text')
+                        },
+                        grid: {
+                            color: getComputedStyle(document.body).getPropertyValue('--border-color')
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: getComputedStyle(document.body).getPropertyValue('--primary-text')
+                        },
+                        grid: {
+                            color: getComputedStyle(document.body).getPropertyValue('--border-color')
+                        }
+                    }
+                }
+            };
+
+            // Opciones para la gráfica horizontal de todos los defectos
+            const horizontalChartOptions = {
+    indexAxis: 'y',  // Esto hace que el gráfico sea horizontal
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            position: 'bottom',
+            labels: {
+                color: getComputedStyle(document.body).getPropertyValue('--primary-text')
+            }
+        },
+        tooltip: {
+            callbacks: {
+                label: function(context) {
+                    let label = context.dataset.label || '';
+                    if (label) {
+                        label += ': ';
+                    }
+                    if (context.parsed.x !== null) {
+                        label += context.parsed.x + ' consultas';
+                    }
+                    return label;
+                }
+            }
+        }
+    },
+    scales: {
+        x: {
+            beginAtZero: true,
+            ticks: {
+                color: getComputedStyle(document.body).getPropertyValue('--primary-text'),
+                // Mostrar números enteros para el conteo de consultas
+                stepSize: 1
+            },
+            grid: {
+                color: getComputedStyle(document.body).getPropertyValue('--border-color')
+            },
+            title: {
+                display: true,
+                text: 'Número de consultas',
+                color: getComputedStyle(document.body).getPropertyValue('--primary-text')
+            }
+        },
+        y: {
+            ticks: {
+                color: getComputedStyle(document.body).getPropertyValue('--primary-text')
+            },
+            grid: {
+                color: getComputedStyle(document.body).getPropertyValue('--border-color')
+            }
+        }
+    }
+};
+
+
+            // Definir datos para los gráficos
+            const defectosData = {
+                labels: defectos_labels,
+                datasets: [{
+                    label: 'Cantidad de defectos',
+                    data: defectos_valores,
+                    backgroundColor: getColorScheme(defectos_labels.length),
+                    borderWidth: 1
+                }]
+            };
+
+            const solucionesData = {
+                labels: soluciones_labels,
+                datasets: [{
+                    label: 'Cantidad de soluciones',
+                    data: soluciones_valores,
+                    backgroundColor: getColorScheme(soluciones_labels.length),
+                    borderWidth: 1
+                }]
+            };
+
+            // Para la gráfica de todos los defectos, siempre debe mostrar datos
+            // Si no hay datos reales, mostramos un mensaje en el centro del gráfico
+            var noDataMessage = '';
+            if (todos_defectos_labels.length === 0) {
+                noDataMessage = 'No hay datos disponibles en este período';
+            }
+
+            const todosDefectosSolucionesData = {
+    labels: todos_defectos_labels,
+    datasets: [{
+        label: 'Consultas por defecto',
+        data: todos_defectos_soluciones,
+        backgroundColor: getColorScheme(todos_defectos_labels.length),
+        borderWidth: 1
+    }]
+};
+
+            // Inicializar gráfico de defectos
+            const ctxDefectos = document.getElementById('defectosChart').getContext('2d');
+            new Chart(ctxDefectos, {
+                type: 'bar',
+                data: defectosData,
+                options: chartOptions
+            });
+
+            // Inicializar gráfico de soluciones
+            const ctxSoluciones = document.getElementById('solucionesChart').getContext('2d');
+            new Chart(ctxSoluciones, {
+                type: 'bar',
+                data: solucionesData,
+                options: chartOptions
+            });
+
+            // Inicializar el nuevo gráfico de todos los defectos y soluciones
+            const ctxDefectosSoluciones = document.getElementById('defectosSolucionesChart').getContext('2d');
+
+            // Actualizar las opciones para incluir un mensaje cuando no hay datos
+            let defectosSolucionesOptions = {...horizontalChartOptions};
+            if (noDataMessage) {
+                defectosSolucionesOptions.plugins = {
+                    ...defectosSolucionesOptions.plugins,
+                    afterDraw: (chart) => {
+                        if (chart.data.labels.length === 0) {
+                            // No data
+                            const ctx = chart.ctx;
+                            const width = chart.width;
+                            const height = chart.height;
+
+                            chart.clear();
+
+                            // Text styles
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.font = '16px sans-serif';
+                            ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--secondary-text');
+
+                            // Draw message in center
+                            ctx.fillText(noDataMessage, width / 2, height / 2);
+                        }
+                    }
+                };
+            }
+
+            new Chart(ctxDefectosSoluciones, {
+                type: 'bar',
+                data: todosDefectosSolucionesData,
+                options: defectosSolucionesOptions
+            });
+        });
+
+
+// Reemplaza todo el código JavaScript actual relacionado con la generación de PDF por este:
+
+// Añade esta función al final de tu archivo JavaScript existente
+document.addEventListener('DOMContentLoaded', function() {
+    // Agregar evento al botón de imprimir PDF
+    const pdfButton = document.getElementById('print-pdf-btn');
+    if (pdfButton) {
+        pdfButton.addEventListener('click', generateSimplePDF);
+    }
+});
+
+// Función mejorada para generar PDF
+function generateSimplePDF() {
+  console.log("Iniciando generación de PDF con formato mejorado...");
+
+  // Verificar disponibilidad de jsPDF
+  const jsPDFAvailable = (typeof window.jspdf !== 'undefined') || (typeof window.jsPDF !== 'undefined');
+
+  if (!jsPDFAvailable) {
+    console.error('jsPDF no está disponible');
+    alert('Error: La biblioteca jsPDF no está disponible. Verifica las importaciones.');
+    return;
+  }
+
+  // Mostrar mensaje de carga
+  const loadingMsg = document.createElement('div');
+  loadingMsg.textContent = 'Generando PDF de datos...';
+  loadingMsg.style.position = 'fixed';
+  loadingMsg.style.top = '50%';
+  loadingMsg.style.left = '50%';
+  loadingMsg.style.transform = 'translate(-50%, -50%)';
+  loadingMsg.style.padding = '20px';
+  loadingMsg.style.background = 'rgba(0,0,0,0.7)';
+  loadingMsg.style.color = 'white';
+  loadingMsg.style.borderRadius = '5px';
+  loadingMsg.style.zIndex = '9999';
+  document.body.appendChild(loadingMsg);
+
+  try {
+    // Determinar qué constructor de jsPDF usar
+    let PDF = null;
+
+    if (typeof window.jspdf !== 'undefined') {
+      console.log("Usando window.jspdf.jsPDF");
+      PDF = window.jspdf.jsPDF;
+    } else if (typeof window.jsPDF !== 'undefined') {
+      console.log("Usando window.jsPDF");
+      PDF = window.jsPDF;
+    }
+
+    if (!PDF) {
+      throw new Error("No se pudo encontrar el constructor de jsPDF");
+    }
+
+    // Crear documento PDF
+    const pdf = new PDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+
+    // Colores principales para el diseño
+    const colors = {
+      primary: [59, 130, 246],    // Azul (#3b82f6)
+      secondary: [71, 85, 105],   // Gris oscuro (#475569)
+      light: [241, 245, 249],     // Gris claro (#f1f5f9)
+      success: [34, 197, 94],     // Verde (#22c55e)
+      warning: [234, 179, 8],     // Amarillo (#eab308)
+      danger: [239, 68, 68]       // Rojo (#ef4444)
+    };
+
+    // Extraer datos
+    const titulo = document.querySelector('.stats-header h1').textContent;
+    const periodoActual = document.querySelector('.period-btn.active')?.textContent || 'Actual';
+    const fecha = new Date().toLocaleDateString('es-ES');
+
+    // Extraer datos de defectos
+    const defectosData = {
+      labels: window.defectos_labels || [],
+      values: window.defectos_valores || []
+    };
+
+    // Extraer datos de soluciones
+    const solucionesData = {
+      labels: window.soluciones_labels || [],
+      values: window.soluciones_valores || []
+    };
+
+    // Extraer datos de todos los defectos
+    const todosDefectosData = {
+      labels: window.todos_defectos_labels || [],
+      values: window.todos_defectos_soluciones || []
+    };
+
+    // Extraer datos de la tabla
+    const tablaRows = [];
+    document.querySelectorAll('.stats-table tbody tr').forEach(row => {
+      const cells = Array.from(row.querySelectorAll('td')).map(cell => cell.textContent.trim());
+      if (cells.length) {
+        tablaRows.push(cells);
+      }
+    });
+
+    // --- FUNCIONES AUXILIARES ---
+
+    // Función para dibujar encabezado
+    function drawHeader() {
+      // Fondo del encabezado
+      pdf.setFillColor(...colors.primary);
+      pdf.rect(0, 0, 210, 35, 'F');
+
+      // Logo y título
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(24);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("FOLMEX", 20, 15);
+
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "italic");
+      pdf.text("By HINE Digital", 20, 20);
+
+      // Título del informe
+      pdf.setFontSize(16);
+      pdf.setFont("helvetica", "bold");
+      pdf.text(titulo, 105, 25, { align: 'center' });
+
+      // Datos de período y fecha (en esquina superior derecha)
+      pdf.setTextColor(...colors.light);
+      pdf.setFontSize(10);
+      pdf.text(`Período: ${periodoActual}   |   Fecha: ${fecha}`, 195, 15, { align: 'right' });
+    }
+
+    // Función para dibujar secciones
+    function drawSection(title, y, color = colors.primary) {
+      pdf.setFillColor(...color);
+      pdf.roundedRect(10, y, 190, 7, 1, 1, 'F');
+
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.text(title, 15, y + 5);
+
+      return y + 10;
+    }
+
+    // Función para dibujar mini gráficas de barras
+    function drawMiniBarChart(data, x, y, width, height, maxValue) {
+      if (!data || !data.labels || data.labels.length === 0) return;
+
+      const barWidth = width / data.labels.length;
+      const maxVal = maxValue || Math.max(...data.values);
+      const scale = height / maxVal;
+
+      for (let i = 0; i < data.labels.length; i++) {
+        const barValue = data.values[i];
+        const barHeight = barValue * scale;
+        const barX = x + (i * barWidth);
+        const barY = y + height - barHeight;
+
+        // Dibujar barra
+        pdf.setFillColor(...colors.primary);
+        pdf.rect(barX, barY, barWidth - 1, barHeight, 'F');
+
+        // Valor encima de la barra
+        pdf.setTextColor(...colors.secondary);
+        pdf.setFontSize(8);
+        pdf.text(barValue.toString(), barX + (barWidth / 2), barY - 2, { align: 'center' });
+      }
+
+      // Marco
+      pdf.setDrawColor(...colors.secondary);
+      pdf.setLineWidth(0.1);
+      pdf.rect(x, y, width, height);
+    }
+
+    // Función para dibujar tabla
+    function drawTable(headers, rows, x, y, width, rowHeight = 7) {
+      if (!rows || rows.length === 0) return y;
+
+      const colWidths = [width * 0.3, width * 0.3, width * 0.15, width * 0.25];
+
+      // Cabecera
+      pdf.setFillColor(...colors.light);
+      pdf.rect(x, y, width, rowHeight, 'F');
+
+      pdf.setDrawColor(...colors.secondary);
+      pdf.setLineWidth(0.1);
+      pdf.rect(x, y, width, rowHeight);
+
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "bold");
+
+      let xPos = x;
+      for (let i = 0; i < headers.length; i++) {
+        pdf.text(headers[i], xPos + 2, y + 5);
+        xPos += colWidths[i];
+        if (i < headers.length - 1) {
+          pdf.line(xPos, y, xPos, y + rowHeight);
+        }
+      }
+
+      y += rowHeight;
+
+      // Datos
+      pdf.setFont("helvetica", "normal");
+
+      for (let i = 0; i < rows.length; i++) {
+        // Alternar colores de fondo
+        if (i % 2 === 0) {
+          pdf.setFillColor(250, 250, 250);
+        } else {
+          pdf.setFillColor(240, 240, 240);
+        }
+        pdf.rect(x, y, width, rowHeight, 'F');
+
+        // Borde de la fila
+        pdf.setDrawColor(...colors.secondary);
+        pdf.rect(x, y, width, rowHeight);
+
+        // Textos de la fila
+        pdf.setTextColor(...colors.secondary);
+        pdf.setFontSize(8);
+
+        xPos = x;
+        for (let j = 0; j < rows[i].length; j++) {
+          // Cortar texto si es demasiado largo
+          let text = rows[i][j];
+          if (j < 2 && text.length > 40) { // Solo para las primeras 2 columnas (defecto y solución)
+            text = text.substring(0, 37) + '...';
+          }
+
+          // Color especial para la columna de efectividad
+          if (j === 2) {
+            const efectividad = text.toLowerCase();
+            if (efectividad.includes('sí') || efectividad.includes('si')) {
+              pdf.setTextColor(...colors.success);
+            } else if (efectividad.includes('no')) {
+              pdf.setTextColor(...colors.danger);
+            } else {
+              pdf.setTextColor(...colors.warning);
+            }
+          } else {
+            pdf.setTextColor(...colors.secondary);
+          }
+
+          pdf.text(text, xPos + 2, y + 5);
+          xPos += colWidths[j];
+
+          // Líneas verticales entre columnas
+          if (j < rows[i].length - 1) {
+            pdf.setDrawColor(...colors.secondary);
+            pdf.line(xPos, y, xPos, y + rowHeight);
+          }
+        }
+
+        y += rowHeight;
+
+        // Si llegamos al final de la página, añadir una nueva
+        if (y > 275) {
+          pdf.addPage();
+          drawHeader();
+          y = 45;
+
+          // Dibujar cabecera de la tabla de nuevo
+          pdf.setFillColor(...colors.light);
+          pdf.rect(x, y, width, rowHeight, 'F');
+
+          pdf.setDrawColor(...colors.secondary);
+          pdf.setLineWidth(0.1);
+          pdf.rect(x, y, width, rowHeight);
+
+          pdf.setTextColor(...colors.secondary);
+          pdf.setFontSize(9);
+          pdf.setFont("helvetica", "bold");
+
+          xPos = x;
+          for (let i = 0; i < headers.length; i++) {
+            pdf.text(headers[i], xPos + 2, y + 5);
+            xPos += colWidths[i];
+            if (i < headers.length - 1) {
+              pdf.line(xPos, y, xPos, y + rowHeight);
+            }
+          }
+
+          y += rowHeight;
+          pdf.setFont("helvetica", "normal");
+        }
+      }
+
+      return y;
+    }
+
+    // --- COMENZAR A DIBUJAR EL PDF ---
+
+    // Primera página
+    drawHeader();
+
+    let y = 45;
+
+    // Sección de defectos
+    y = drawSection("DEFECTOS MÁS COMUNES", y);
+
+    if (defectosData.labels.length > 0) {
+      // Dibujar mini gráfica
+      drawMiniBarChart(defectosData, 20, y, 80, 40, Math.max(...defectosData.values));
+
+      // Tabla de datos
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "normal");
+
+      const dataY = y + 45;
+      for (let i = 0; i < defectosData.labels.length; i++) {
+        const itemY = dataY + (i * 6);
+
+        // Punto decorativo
+        pdf.setFillColor(...colors.primary);
+        pdf.circle(20, itemY - 1, 1, 'F');
+
+        // Texto
+        pdf.text(`${defectosData.labels[i]}: ${defectosData.values[i]}`, 23, itemY);
+      }
+
+      y = dataY + (defectosData.labels.length * 6) + 5;
+    } else {
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(10);
+      pdf.text("No hay datos disponibles para este período", 20, y + 10);
+      y += 20;
+    }
+
+    // Sección de soluciones
+    y = drawSection("SOLUCIÓN MÁS COMÚN", y);
+
+    if (solucionesData.labels.length > 0) {
+      // Dibujar mini gráfica
+      drawMiniBarChart(solucionesData, 20, y, 80, 40, Math.max(...solucionesData.values));
+
+      // Tabla de datos
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "normal");
+
+      const dataY = y + 45;
+      for (let i = 0; i < solucionesData.labels.length; i++) {
+        const itemY = dataY + (i * 6);
+
+        // Punto decorativo
+        pdf.setFillColor(...colors.primary);
+        pdf.circle(20, itemY - 1, 1, 'F');
+
+        // Texto
+        pdf.text(`${solucionesData.labels[i]}: ${solucionesData.values[i]}`, 23, itemY);
+      }
+
+      y = dataY + (solucionesData.labels.length * 6) + 5;
+    } else {
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(10);
+      pdf.text("No hay datos disponibles para este período", 20, y + 10);
+      y += 20;
+    }
+
+    // Verificar si necesitamos una nueva página
+    if (y > 180) {
+      pdf.addPage();
+      drawHeader();
+      y = 45;
+    }
+
+    // Sección de todos los defectos
+    y = drawSection("TODOS LOS DEFECTOS Y CONTEO DE CONSULTAS", y);
+
+    if (todosDefectosData.labels.length > 0) {
+      // Mostrar datos como lista
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "normal");
+
+      // Calcular cuántas columnas necesitamos
+      const itemsPerColumn = 15;
+      const columns = Math.ceil(todosDefectosData.labels.length / itemsPerColumn);
+      const columnWidth = 180 / columns;
+
+      for (let i = 0; i < todosDefectosData.labels.length; i++) {
+        const column = Math.floor(i / itemsPerColumn);
+        const row = i % itemsPerColumn;
+
+        const itemX = 20 + (column * columnWidth);
+        const itemY = y + 5 + (row * 6);
+
+        // Punto decorativo
+        pdf.setFillColor(...colors.primary);
+        pdf.circle(itemX, itemY - 1, 1, 'F');
+
+        // Texto
+        let label = todosDefectosData.labels[i];
+        if (label.length > 25) {
+          label = label.substring(0, 22) + '...';
+        }
+        pdf.text(`${label}: ${todosDefectosData.values[i]} consultas`, itemX + 3, itemY);
+      }
+
+      y += 5 + (Math.min(todosDefectosData.labels.length, itemsPerColumn) * 6) + 10;
+    } else {
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(10);
+      pdf.text("No hay datos disponibles para este período", 20, y + 10);
+      y += 20;
+    }
+
+    // Verificar si necesitamos una nueva página para la tabla
+    if (y > 180 && tablaRows.length > 0) {
+      pdf.addPage();
+      drawHeader();
+      y = 45;
+    }
+
+    // Tabla de detalles
+    if (tablaRows.length > 0) {
+      y = drawSection("DETALLE DE DEFECTOS Y SOLUCIONES", y);
+
+      const headers = ["Defecto", "Solución", "Efectividad", "Fecha"];
+      y = drawTable(headers, tablaRows, 15, y, 180);
+    }
+
+    // Pie de página en todas las páginas
+    const totalPages = pdf.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      pdf.setPage(i);
+
+      // Línea decorativa
+      pdf.setDrawColor(...colors.primary);
+      pdf.setLineWidth(0.5);
+      pdf.line(10, 285, 200, 285);
+
+      // Texto de pie de página
+      pdf.setTextColor(...colors.secondary);
+      pdf.setFontSize(8);
+      pdf.text(`FOLMEX - Reporte de Estadísticas - Página ${i} de ${totalPages}`, 105, 290, { align: 'center' });
+    }
+
+    // Guardar PDF
+    const nombreArchivo = `FOLMEX_Estadisticas_${periodoActual.trim()}_${new Date().toISOString().split('T')[0]}.pdf`;
+
+    console.log("Guardando PDF como:", nombreArchivo);
+    pdf.save(nombreArchivo);
+
+    console.log("PDF generado correctamente");
+    alert("PDF generado correctamente");
+
+  } catch (err) {
+    console.error("Error al generar el PDF:", err);
+    alert("Error al generar el PDF: " + err.message);
+  } finally {
+    // Quitar mensaje de carga
+    loadingMsg.remove();
+  }
+}
+console.log('jsPDF disponible:', !!window.jspdf, !!window.jsPDF);
+console.log('html2canvas disponible:', !!window.html2canvas);
+
+
+
+    </script>{% endblock %}
