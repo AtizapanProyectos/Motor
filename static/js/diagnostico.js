@@ -19,7 +19,7 @@
     if (detail) $('solution-detail').textContent = detail;
   }
   function addMessage(text, type = 'assistant') {
-    const el = document.createElement('div'); el.className = `message ${type}`; el.textContent = clean(text); messages.append(el); scroll(); return el;
+    const el = document.createElement('div'); el.className = `message ${type}`; el.dataset.speaker = type === 'user' ? 'Tú' : 'FOLMEX'; el.textContent = clean(text); messages.append(el); scroll(); return el;
   }
   function addAction(label, handler, primary = false) {
     const button = document.createElement('button'); button.type = 'button'; button.className = `button chat-action${primary ? ' button-primary' : ''}`; button.textContent = label; button.addEventListener('click', handler); return button;
@@ -115,10 +115,21 @@
       let count = 0; group.querySelectorAll('.defect-option').forEach(button => { const label = button.dataset.defect.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); button.hidden = !label.includes(query); if (!button.hidden) count++; }); group.hidden = !count; group.querySelector('.group-count').textContent = count; total += count;
     });
     $('search-count').textContent = `${total} ${total === 1 ? 'defecto disponible' : 'defectos disponibles'}`; $('no-results').hidden = total > 0;
+    $('catalog-disclosure').open = !!query;
   }
+  function launchQuery() {
+    const query = $('defect-search').value.trim().toLocaleLowerCase('es');
+    const visible = [...document.querySelectorAll('.defect-option')].filter(button => !button.hidden);
+    const exact = visible.find(button => button.dataset.defect.toLocaleLowerCase('es') === query);
+    if (exact || (query && visible.length === 1)) chooseDefect((exact || visible[0]).dataset.defect);
+    else { $('catalog-disclosure').open = true; (visible[0] || $('clear-search')).focus(); }
+  }
+  $('start-query').addEventListener('click', launchQuery);
+  $('defect-search').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); launchQuery(); } });
+  document.querySelectorAll('[data-start-defect]').forEach(button => button.addEventListener('click', () => chooseDefect(button.dataset.startDefect)));
   document.querySelectorAll('.defect-option').forEach(button => button.addEventListener('click', () => chooseDefect(button.dataset.defect)));
   $('defect-search').addEventListener('input', filterCatalog);
-  $('clear-search').addEventListener('click', () => { $('defect-search').value = ''; filterCatalog(); $('defect-search').focus(); });
+  $('clear-search').addEventListener('click', () => { $('defect-search').value = ''; filterCatalog(); $('catalog-disclosure').open = true; $('defect-search').focus(); });
   $('new-query').addEventListener('click', reset);
   $('help-toggle').addEventListener('click', () => {
     const opening = help.hidden; help.hidden = !opening; catalog.hidden = opening || !!currentDefect; conversation.hidden = opening || !currentDefect; $('help-toggle').setAttribute('aria-expanded', String(opening)); if (opening) $('help-title').focus(); else $('help-toggle').focus();

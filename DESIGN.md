@@ -173,22 +173,22 @@ Un solo acento azul organiza la acción; los neutros fríos mantienen la lectura
 
 En escritorio, el espacio de trabajo es una cuadrícula con navegación lateral fija en la columna izquierda (`216px`) y contenido flexible. La barra superior mide (`72px`); el contenido está centrado, con ancho máximo (`1500px`) y margen interior (`36px`). La portada tiene un contenedor propio (`1280px`), dos columnas y un título breve junto al diagrama ilustrativo.
 
-El catálogo distribuye sus tres grupos en columnas y usa filas separadas por líneas. La consulta se organiza como panel principal y resumen lateral (`250px`). Estadísticas dispone dos gráficas en paralelo y después paneles de ancho completo; las tablas permiten desplazamiento horizontal.
+El diagnóstico prioriza una columna conversacional y sitúa los tres nodos del recorrido a la derecha, en un panel adherente (`224px`). El resumen contextual queda encima de los mensajes. El catálogo desplegable usa dos columnas, con el último grupo extendido y sus filas repartidas entre ambas. Estadísticas dispone dos gráficas en paralelo y después paneles de ancho completo; las tablas permiten desplazamiento horizontal.
 
 Los tamaños de separación del frontmatter son valores observados, no una escala que obligue a redondear cada medida. Los lienzos de flujo usan puntos regulares; la aplicación emplea una retícula (`16px`) y la portada una variante (`18px`).
 
 ### Responsive behavior
 
-- Hasta (`1100px`): navegación lateral más estrecha (`180px`), márgenes de contenido reducidos y resumen de consulta (`190px`).
-- Hasta (`760px`): navegación superior horizontal, catálogo de una columna, resumen de consulta antes de la conversación y estadísticas apiladas. El contenido usa margen interior (`24px 20px`). Los tres nodos siguen conectados, con iconos y texto más compactos.
+- Hasta (`1100px`): navegación lateral más estrecha (`180px`), márgenes de contenido reducidos, panel de recorrido (`198px`) y catálogo de una columna.
+- Hasta (`760px`): navegación superior horizontal y estadísticas apiladas. El contenido usa margen interior (`24px 20px`). El recorrido pasa debajo de la conversación y sus tres nodos conectados se disponen horizontalmente; el resumen contextual permanece antes de los mensajes.
 - Desde (`1600px`): se amplían separaciones del catálogo y del lienzo; las filas ganan altura.
 - Impresión: se ocultan navegación y herramientas; los paneles estadísticos se apilan y evitan cortes internos cuando es posible.
 
 ## Elevation & Depth
 
-El sistema es plano: no usa sombras de caja en los componentes documentados. La profundidad se expresa con superficies blancas sobre el lienzo frío, bordes de un píxel y fondos azules suaves. Los diagramas añaden una retícula punteada y conexiones finas que explican estructura.
+El sistema es principalmente plano: superficies blancas sobre el lienzo frío, bordes de un píxel y fondos azules suaves. La bienvenida y el compositor incorporan sombras tenues como excepciones locales. Los diagramas añaden una retícula punteada y conexiones finas que explican estructura.
 
-**The Border First Rule.** Separar las superficies con borde y tono antes de añadir elevación; los componentes actuales no requieren sombras.
+**The Border First Rule.** Separar las superficies con borde y tono antes de añadir elevación; reservar las sombras tenues para los campos conversacionales que ya las usan.
 
 ## Shapes
 
@@ -208,7 +208,7 @@ El foco visible usa contorno azul (`3px`) y separación (`4px`). El estado desha
 
 Campos blancos con borde definido y etiquetas visibles o nombres accesibles. La búsqueda integra icono y campo sin borde interior; su contenedor recibe un contorno de foco (`2px`) con separación (`2px`). Los campos de autenticación tienen altura mínima (`48px`); el área de respuesta permite crecer verticalmente.
 
-La búsqueda actualiza el contador de resultados, oculta grupos vacíos y ofrece una acción para mostrar todos los defectos cuando no hay coincidencias.
+La bienvenida «¿Qué revisamos hoy?» presenta un buscador amplio con botón de envío y activación mediante Enter. Tres sugerencias permiten comenzar con falta de adherencia, burbujas o variación de tonos. El catálogo completo vive en un desplegable nativo (`details`): escribir una búsqueda lo abre, actualiza el contador y oculta grupos vacíos. Botón y Enter inician una coincidencia exacta o el único resultado; con varias opciones abren el catálogo para elegir. Sin coincidencias se ofrece mostrar todos los defectos.
 
 ### Navigation
 
@@ -220,7 +220,7 @@ La etiqueta FOLMEX tiene borde fino, un punto azul y texto secundario. Las insig
 
 ### Cards / Containers
 
-Los paneles estadísticos y de conversación usan blanco, borde fino y radio de superficie. El panel de conversación separa encabezado, registro de mensajes y formulario mediante líneas; el resumen contextual no necesita otra tarjeta. En estadísticas, la variante móvil reduce el margen interior (`18px`).
+Los paneles estadísticos usan blanco, borde fino y radio de superficie. La conversación tiene fondo transparente, encabezado blanco delimitado y compositor independiente de esquinas suaves; el resumen contextual no necesita otra tarjeta. En estadísticas, la variante móvil reduce el margen interior (`18px`).
 
 ### Defect Rows
 
@@ -234,7 +234,9 @@ El progreso cambia al elegir defecto, revisar la matriz y seleccionar solución.
 
 ### Conversation and Feedback
 
-Los mensajes de usuario se alinean a la derecha sobre azul suave; las respuestas de la matriz son texto de lectura sobre blanco. Las opciones de solución son botones multilínea. El registro anuncia nuevas respuestas mediante `aria-live="polite"`; los errores llevan mensajes explícitos y los avisos de página usan `role="alert"`.
+Los mensajes identifican a quien habla con «Tú» o «FOLMEX». Los del usuario se alinean a la derecha sobre azul suave; las respuestas de la matriz quedan sobre el lienzo de conversación. Las opciones de solución son botones multilínea. El registro anuncia nuevas respuestas mediante `aria-live="polite"`; los errores llevan mensajes explícitos y los avisos de página usan `role="alert"`.
+
+El compositor real aparece después de elegir un defecto, bajo «Continúa la conversación». Envía las respuestas mediante botón o Enter; Shift+Enter permite otra línea. Se deshabilita durante la solicitud y tras seleccionar la solución, cuando corresponde guardar el resultado. La presentación de chat conserva la consulta guiada de la matriz y no implica IA generativa; mantiene el logo existente, blanco y azul y el recorrido de nodos.
 
 El indicador de consulta gira (`1.5s`, lineal) solo mientras la solicitud está pendiente. `prefers-reduced-motion` elimina el giro y el desplazamiento suave. No hay animaciones de entrada ni transiciones de hover declaradas en los componentes actuales.
 
