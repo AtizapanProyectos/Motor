@@ -18,12 +18,15 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured("Configura SECRET_KEY en las variables del servicio.")
 ALLOWED_HOSTS = items("ALLOWED_HOSTS", "localhost,127.0.0.1")
+production_domain = "motor-production-e8e9ab53.up.railway.app"
 railway_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN")
-if railway_domain and railway_domain not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(railway_domain)
+for host in (production_domain, railway_domain):
+    if host and host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(host)
 CSRF_TRUSTED_ORIGINS = items("CSRF_TRUSTED_ORIGINS")
-if railway_domain:
-    CSRF_TRUSTED_ORIGINS.append("https://" + railway_domain)
+for host in (production_domain, railway_domain):
+    if host and "https://" + host not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append("https://" + host)
 INSTALLED_APPS = ["django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles", "folmex", "bot", "Analitica"]
 MIDDLEWARE = ["django.middleware.security.SecurityMiddleware", "whitenoise.middleware.WhiteNoiseMiddleware", "django.contrib.sessions.middleware.SessionMiddleware", "django.middleware.locale.LocaleMiddleware", "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware", "django.contrib.auth.middleware.AuthenticationMiddleware", "django.contrib.messages.middleware.MessageMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware"]
 ROOT_URLCONF = "folmex.urls"
