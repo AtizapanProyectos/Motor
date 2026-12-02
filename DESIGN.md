@@ -257,3 +257,5 @@ El indicador de consulta gira (`1.5s`, lineal) solo mientras la solicitud está 
 - **Don't** añadir sombras o animaciones decorativas como requisito de los componentes existentes.
 - **Don't** describir la consulta de la matriz como generación por IA ni añadir métricas o prueba social sin evidencia.
 - **Don't** afirmar validación visual, cumplimiento normativo o pruebas de producción a partir de esta extracción de código.
+
+La entrada al chat incorpora un único gesto orbital de 850 ms alrededor del símbolo del asistente. No bloquea controles ni oculta el contenido. Se omite con movimiento reducido y finaliza a los 900 ms; el resto del espacio permanece quieto. El puerto del nodo activo se rellena de azul para reforzar su estado. El acceso con cuenta se conserva.

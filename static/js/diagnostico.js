@@ -2,6 +2,11 @@
   'use strict';
   const root = document.getElementById('diagnostic-app');
   if (!root) return;
+  // A short, nonblocking entrance; the conversation stays usable throughout.
+  if (window.matchMedia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.classList.add('chat-entering');
+    window.setTimeout(() => root.classList.remove('chat-entering'), 900);
+  }
   const $ = id => document.getElementById(id);
   const catalog = $('catalog'), conversation = $('conversation'), help = $('help-panel');
   const messages = $('messages'), input = $('messageInput'), form = $('message-form');
