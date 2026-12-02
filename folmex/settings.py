@@ -1,6 +1,6 @@
 from pathlib import Path
 import os
-import dj_database_url
+from .database import parse_database_url
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
 
@@ -36,7 +36,7 @@ TEMPLATES = [{"BACKEND":"django.template.backends.django.DjangoTemplates", "DIRS
 WSGI_APPLICATION = "folmex.wsgi.application"
 database_url = os.getenv("DATABASE_URL") or os.getenv("MYSQL_URL")
 if database_url:
-    DATABASES = {"default":dj_database_url.parse(database_url, conn_max_age=60, conn_health_checks=True)}
+    DATABASES = {"default":parse_database_url(database_url)}
 elif os.getenv("MYSQLHOST") or os.getenv("DB_HOST"):
     DATABASES = {"default":{"ENGINE":"django.db.backends.mysql", "NAME":os.getenv("MYSQLDATABASE", os.getenv("DB_NAME", "railway")), "USER":os.getenv("MYSQLUSER", os.getenv("DB_USER", "")), "PASSWORD":os.getenv("MYSQLPASSWORD", os.getenv("DB_PASSWORD", "")), "HOST":os.getenv("MYSQLHOST", os.getenv("DB_HOST", "")), "PORT":os.getenv("MYSQLPORT", os.getenv("DB_PORT", "3306")), "CONN_MAX_AGE":60, "CONN_HEALTH_CHECKS":True}}
 elif flag("ALLOW_SQLITE"):
@@ -44,7 +44,7 @@ elif flag("ALLOW_SQLITE"):
 else:
     raise ImproperlyConfigured("Configura DATABASE_URL o las variables MYSQLHOST/MYSQLDATABASE/MYSQLUSER/MYSQLPASSWORD/MYSQLPORT.")
 if DATABASES["default"]["ENGINE"] == "django.db.backends.mysql":
-    DATABASES["default"]["OPTIONS"] = {"charset":"utf8mb4", "init_command":"SET sql_mode='STRICT_TRANS_TABLES'"}
+    DATABASES["default"]["OPTIONS"] = {**DATABASES["default"].get("OPTIONS", {}), "charset":"utf8mb4", "init_command":"SET sql_mode='STRICT_TRANS_TABLES'"}
 AUTH_PASSWORD_VALIDATORS = [{"NAME":"django.contrib.auth.password_validation.UserAttributeSimilarityValidator"}, {"NAME":"django.contrib.auth.password_validation.MinimumLengthValidator"}, {"NAME":"django.contrib.auth.password_validation.CommonPasswordValidator"}, {"NAME":"django.contrib.auth.password_validation.NumericPasswordValidator"}]
 LANGUAGE_CODE = "es-mx"
 TIME_ZONE = os.getenv("TIME_ZONE", "America/Mexico_City")

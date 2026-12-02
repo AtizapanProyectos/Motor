@@ -17,6 +17,8 @@ Matriz de soluciones para defectos de impresión. Django, Gunicorn y WhiteNoise.
 
 También se admiten `MYSQL_URL`, o `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD`; alternativamente sus equivalentes `DB_*`.
 
+Si MySQL pertenece a otro proyecto de Railway, configura `DATABASE_URL` con su **Connection URL pública**. Cambia el último segmento por `/folmexbot` si ese es el nombre de la base existente. El valor puede ser la URL sola; también se admite la línea completa `DATABASE_URL=mysql://...` al copiarla. No uses el comando `mysql -h ...` ni una referencia `${{MySQL.MYSQL_URL}}` a un servicio de otro proyecto. El nombre de la base en la URL debe existir en el servidor.
+
 4. Genera el dominio público del servicio. `RAILWAY_PUBLIC_DOMAIN` se incorpora automáticamente a hosts y orígenes CSRF. Si usas dominio propio, añade `ALLOWED_HOSTS=tu-dominio.com` y `CSRF_TRUSTED_ORIGINS=https://tu-dominio.com` (listas separadas por comas).
 5. Si Railway no detecta el Procfile, copia su contenido después de `web:` al campo **Start Command**. Ese comando recoge estáticos, ejecuta migraciones, inicializa el catálogo si está vacío y arranca Gunicorn en `$PORT`.
 6. Configura el healthcheck en `/health/`. Activa HTTPS y conserva las cookies seguras.
